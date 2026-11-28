@@ -188,7 +188,9 @@ jobs:
 
       - name: Upload coverage
         uses: codecov/codecov-action@v4
-        if: always()
+        # Fork only: this repository is not set up on Codecov, so the upload fails the run even
+        # when every test passes.
+        if: always() && github.repository != 'bradbor23/botnexus'
         with:
           use_oidc: true
           fail_ci_if_error: true

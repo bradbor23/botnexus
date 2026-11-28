@@ -32,10 +32,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # On comment events, only run for PR comments containing the waiver command.
+    # Fork only: the guard is switched off here. The Sensitive File Guard is not.
     if: >
-      github.event_name == 'pull_request_target' ||
-      (github.event.issue.pull_request != null &&
-       contains(github.event.comment.body, '/allow-pr-convention-exception'))
+      github.repository != 'bradbor23/botnexus' &&
+      (github.event_name == 'pull_request_target' ||
+       (github.event.issue.pull_request != null &&
+        contains(github.event.comment.body, '/allow-pr-convention-exception')))
     steps:
       - name: Resolve PR number
         id: pr
