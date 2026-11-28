@@ -12,6 +12,9 @@ namespace BotNexus.Cli.Commands;
 /// </summary>
 internal static class BuildProcessTree
 {
+    private const string RootExitedMessage =
+        "Build root exited before tree capture completed; descendant cleanup could not be confirmed.";
+
     internal static async Task TerminateAsync(Process root, CancellationToken cancellationToken)
     {
         var descendants = new List<Process>();
@@ -22,7 +25,7 @@ internal static class BuildProcessTree
             CaptureDescendants(root, descendants, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (root.HasExited)
-                throw new IOException("Build root exited before tree capture completed; descendant cleanup could not be confirmed.");
+                throw new IOException(RootExitedMessage);
             root.Kill(entireProcessTree: true);
             await Task.WhenAll(descendants.Append(root).Select(process => process.WaitForExitAsync(cancellationToken)));
             foreach (var process in descendants)
@@ -43,10 +46,19 @@ internal static class BuildProcessTree
     {
         if (OperatingSystem.IsLinux())
         {
-            var identity = ReadLinuxIdentity(root.Id);
-            CaptureLinuxChildren(root.Id, identity.Start, descendants, new HashSet<int> { root.Id }, cancellationToken);
-            if (ReadLinuxIdentity(root.Id) != identity)
-                throw new IOException("Build root identity changed during descendant capture.");
+            try
+            {
+                var identity = ReadLinuxIdentity(root.Id);
+                CaptureLinuxChildren(root.Id, identity.Start, descendants, new HashSet<int> { root.Id }, cancellationToken);
+                if (ReadLinuxIdentity(root.Id) != identity)
+                    throw new IOException("Build root identity changed during descendant capture.");
+            }
+            // A root that exits mid-capture takes its /proc entry with it, and the read fails
+            // as a missing path or "No such process". Cleanup is still unconfirmed.
+            catch (IOException ex) when (root.HasExited)
+            {
+                throw new IOException(RootExitedMessage, ex);
+            }
             return;
         }
         if (OperatingSystem.IsWindows())

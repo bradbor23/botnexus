@@ -16,6 +16,11 @@ if (args[0].StartsWith("build-output-", StringComparison.Ordinal))
             break;
         case "build-output-locked":
             Console.Error.WriteLine("file.cs(1,2): error MSB3027: locked file");
+            // Stay alive so the lock monitor's kill is what ends this child. Exiting here
+            // raced the monitor's tree capture. Only Windows and Linux can terminate the
+            // tree; the delay bounds the lifetime if no kill arrives.
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+                Thread.Sleep(TimeSpan.FromMinutes(2));
             break;
     }
     return 17;
