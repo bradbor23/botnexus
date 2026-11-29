@@ -192,6 +192,24 @@ public sealed class BuildOutputStreamerTests(Xunit.Abstractions.ITestOutputHelpe
     }
 
     [Fact]
+    public async Task TerminateAsync_RootExitedBeforeCapture_ReportsUnconfirmedCleanup()
+    {
+        // The /proc reads this covers exist only on Linux.
+        if (!OperatingSystem.IsLinux()) return;
+        var info = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "ControlledReadinessChild", "ControlledReadinessChild.dll"));
+        info.ArgumentList.Add("build-output-silent-failure");
+        FillChildEnvironment(info);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var process = Process.Start(info).ShouldNotBeNull();
+        await process.WaitForExitAsync(deadline.Token);
+
+        var failure = await Should.ThrowAsync<IOException>(() => BuildProcessTree.TerminateAsync(process, deadline.Token));
+
+        failure.Message.ShouldBe("Build root exited before tree capture completed; descendant cleanup could not be confirmed.");
+    }
+
+    [Fact]
     public async Task RunProcessAsync_PreCancelled_DoesNotSpawn()
     {
         using var cancelled = new CancellationTokenSource();
