@@ -87,7 +87,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         await SeedAsync(store, "s-1", User("why does the gateway restart lose its pid file"));
         await SeedAsync(store, "s-2", User("what is the weather like"));
 
-        var hits = await store.SearchHistoryAsync("gateway restart", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("gateway restart", null, 10, CancellationToken.None);
 
         hits.Count.ShouldBe(1);
         hits[0].SessionId.ShouldBe("s-1");
@@ -102,7 +102,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         await SeedAsync(store, "s-1", User("the gateway is fine"));
         await SeedAsync(store, "s-2", User("the gateway restart is broken"));
 
-        var hits = await store.SearchHistoryAsync("gateway restart", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("gateway restart", null, 10, CancellationToken.None);
 
         // Two words means both: someone narrowing a search expects it to narrow.
         hits.Count.ShouldBe(1);
@@ -116,7 +116,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         var store = CreateSessionStore(conversations);
         await SeedAsync(store, "s-1", User("the gateway restart lost its pid file"));
 
-        var hits = await store.SearchHistoryAsync("pid", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("pid", null, 10, CancellationToken.None);
 
         hits.ShouldNotBeEmpty();
         hits[0].ConversationId.ShouldNotBeNullOrWhiteSpace(
@@ -138,7 +138,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         ISessionStore store = CreateSessionStore(conversations);
         await SeedAsync((SqliteSessionStore)store, "s-1", User("the gateway restart lost its pid file"));
 
-        var hits = await store.SearchHistoryAsync("pid", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("pid", null, 10, CancellationToken.None);
 
         hits.ShouldNotBeEmpty(
             "callers hold ISessionStore; a method the interface cannot dispatch to is dead code");
@@ -162,7 +162,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
 
         var conversations2 = CreateConversationStore();
         var store2 = CreateSessionStore(conversations2);
-        var hits = await store2.SearchHistoryAsync("pid", 10, CancellationToken.None);
+        var hits = await store2.SearchHistoryAsync("pid", null, 10, CancellationToken.None);
 
         hits.ShouldNotBeEmpty("history written before the index existed must still be findable");
     }
@@ -202,7 +202,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
             IsReplayBanner = true
         });
 
-        var hits = await store.SearchHistoryAsync("gateway", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("gateway", null, 10, CancellationToken.None);
 
         hits.ShouldBeEmpty("a banner is machinery, not something anyone said");
     }
@@ -216,7 +216,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
             new SessionEntry { Role = MessageRole.Tool, Content = "gateway gateway gateway gateway" },
             Assistant("we fixed the gateway"));
 
-        var hits = await store.SearchHistoryAsync("gateway", 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync("gateway", null, 10, CancellationToken.None);
 
         // Tool spew would otherwise outrank the sentence that actually answers the question.
         hits.ShouldAllBe(h => h.Role != "tool");
@@ -240,7 +240,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         var store = CreateSessionStore(conversations);
         await SeedAsync(store, "s-1", User("the gateway restart"));
 
-        var hits = await store.SearchHistoryAsync(query, 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync(query, null, 10, CancellationToken.None);
 
         hits.ShouldNotBeNull();
     }
@@ -255,7 +255,7 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
         var store = CreateSessionStore(conversations);
         await SeedAsync(store, "s-1", User("the gateway restart"));
 
-        var hits = await store.SearchHistoryAsync(query, 10, CancellationToken.None);
+        var hits = await store.SearchHistoryAsync(query, null, 10, CancellationToken.None);
 
         hits.ShouldBeEmpty();
     }
@@ -277,8 +277,8 @@ public sealed class SqliteSessionStoreContentSearchTests : IDisposable
             await update.ExecuteNonQueryAsync();
         }
 
-        (await store.SearchHistoryAsync("buffalo", 10, CancellationToken.None)).ShouldNotBeEmpty();
-        (await store.SearchHistoryAsync("aardvark", 10, CancellationToken.None))
+        (await store.SearchHistoryAsync("buffalo", null, 10, CancellationToken.None)).ShouldNotBeEmpty();
+        (await store.SearchHistoryAsync("aardvark", null, 10, CancellationToken.None))
             .ShouldBeEmpty("a stale index would still answer for text that is no longer there");
     }
 }

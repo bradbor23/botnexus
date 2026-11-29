@@ -449,10 +449,13 @@ public interface ISessionStore
     /// overrides it.
     /// </remarks>
     /// <param name="query">Free text. Implementations sanitise it; callers pass what the user typed.</param>
+    /// <param name="conversationIds">Conversations the caller may read, applied before <paramref name="limit"/>.
+    /// Null adds no filter; empty matches nothing.</param>
     /// <param name="limit">Maximum matching messages to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<ConversationSearchHit>> SearchHistoryAsync(
-        string query, int limit = 25, CancellationToken cancellationToken = default)
+        string query, IReadOnlySet<ConversationId>? conversationIds, int limit = 25,
+        CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<ConversationSearchHit>>([]);
 
     Task<IReadOnlyList<GatewaySession>> ListAsync(AgentId? agentId = null, CancellationToken cancellationToken = default);

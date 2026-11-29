@@ -2067,10 +2067,11 @@ public sealed partial class SqliteSessionStore : SessionStoreBase, IConversation
     /// printed, and letting tool spew rank against prose buries the answer.
     /// </remarks>
     public override async Task<IReadOnlyList<ConversationSearchHit>> SearchHistoryAsync(
-        string query, int limit = 25, CancellationToken cancellationToken = default)
+        string query, IReadOnlySet<ConversationId>? conversationIds, int limit = 25,
+        CancellationToken cancellationToken = default)
     {
         var match = BuildHistoryMatchExpression(query);
-        if (match is null)
+        if (match is null || conversationIds is { Count: 0 })
             return [];
 
         await EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
@@ -2089,10 +2090,16 @@ public sealed partial class SqliteSessionStore : SessionStoreBase, IConversation
               AND h.is_crash_sentinel = 0
               AND h.content IS NOT NULL
               AND TRIM(h.content) <> ''
+              AND ($conversationIds IS NULL
+                   OR s.conversation_id IN (SELECT value FROM json_each($conversationIds)))
             ORDER BY bm25(session_history_fts) ASC
             LIMIT $limit;
             """;
         command.Parameters.AddWithValue("$match", match);
+        // One JSON parameter rather than one per id: a roster can exceed SQLite's parameter limit.
+        command.Parameters.AddWithValue("$conversationIds", conversationIds is null
+            ? DBNull.Value
+            : JsonSerializer.Serialize(conversationIds.Select(id => id.Value)));
         command.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 200));
 
         List<ConversationSearchHit> hits = [];

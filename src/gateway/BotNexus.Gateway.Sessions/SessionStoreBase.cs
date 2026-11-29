@@ -120,11 +120,14 @@ public abstract class SessionStoreBase : ISessionStore
     /// </para>
     /// </remarks>
     /// <param name="query">Free text; implementations sanitise it.</param>
+    /// <param name="conversationIds">Conversations the caller may read, applied before <paramref name="limit"/>.
+    /// Null adds no filter; empty matches nothing.</param>
     /// <param name="limit">Maximum matching messages to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Matching messages, best match first, or empty for stores with no index.</returns>
     public virtual Task<IReadOnlyList<ConversationSearchHit>> SearchHistoryAsync(
-        string query, int limit = 25, CancellationToken cancellationToken = default)
+        string query, IReadOnlySet<ConversationId>? conversationIds, int limit = 25,
+        CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<ConversationSearchHit>>([]);
     /// <inheritdoc />
     public virtual Task<SessionSaveOutcome> SaveCompactionAsync(
