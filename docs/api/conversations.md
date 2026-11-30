@@ -210,8 +210,13 @@ conversation titles. Backed by a SQLite FTS5 index over session history.
 |-----------|----|------|-------|
 | `q` | query | string | **Required.** Free text. Every term must match. Sanitised before it reaches FTS5, so ordinary prose — apostrophes, a stray quote, a bare `*` — is safe to send. |
 | `limit` | query | int | Max **conversations** to return. Default `20`, clamped to `1..50`. |
+| `agent` / `agentId` | query | string | Optional. Narrows the search to one agent. It can never widen what the caller may search. |
 
-Returns `200 OK`, or `400 Bad Request` when `q` is missing or blank.
+| Status | When |
+|--------|------|
+| `200 OK` | The search ran. `results` is empty when nothing the caller may search matches. |
+| `400 Bad Request` | `q` is missing or blank. |
+| `403 Forbidden` | The request has no caller identity; `agent` / `agentId` is empty or repeated; the two name different agents; or the named agent is outside the caller's allowed agents. |
 
 ```json
 {
@@ -245,8 +250,19 @@ Two things are excluded from results by design: platform **replay banners**, whi
 are machinery rather than anything a person said, and **tool output**, which would
 otherwise outrank the prose that actually answers the question by sheer repetition.
 
-> **This endpoint is not visibility-filtered.** It walks session history, which
-> knows nothing about archived rows, runtime-internal threads, or observer agents.
+#### Who can find what
+
+The scope rules match [unified search](../development/search-contributor-contract.md#query-the-aggregated-endpoint):
+
+- An admin, or a caller with no agent restriction, searches every agent's conversations.
+- An agent-restricted caller searches only conversations owned by its allowed agents that
+  are currently registered.
+- `InternalHidden` conversations are never returned, to any caller, including admins.
+
+Both filters apply inside the store query, **before** the result limit, so matches the
+caller may not see cannot crowd out the ones it may.
+
+> **Archived conversations are still returned**, as are `InspectableReadOnly` ones.
 > A client that renders results as navigable rows must apply its own reachability
 > filter — measured against a real instance holding 103 conversations, 60 of them
 > archived, ordinary queries returned 31 distinct archived conversations. The
