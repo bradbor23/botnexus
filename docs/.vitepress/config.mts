@@ -17,6 +17,9 @@ export default defineConfig({
     /\/src\//,
     // Repo scripts referenced from dev docs but outside the docs source tree
     /\/scripts\//,
+    // Test files linked from dev docs as the proof for a claim; they live outside the docs
+    // source tree. Narrow on purpose: only links that climb out of docs/ into the repo's tests/.
+    /\.\.\/tests\//,
     // srcExclude'd content directories: referenced as related reading but not
     // part of the deployed docs build (kept in repo, see srcExclude below)
     /\/internals\//,
