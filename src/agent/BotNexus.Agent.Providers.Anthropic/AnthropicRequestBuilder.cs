@@ -68,13 +68,13 @@ internal static class AnthropicRequestBuilder
         // caches it.
         var stableSystemIndex = systemBlocks.Count > 0 ? 0 : -1;
 
-        var includeSystemPrompt = isOAuthToken
-            ? !string.IsNullOrWhiteSpace(context.SystemPrompt)
-            : context.SystemPrompt is not null;
+        var includeSystemContext = isOAuthToken
+            ? !string.IsNullOrWhiteSpace(context.SystemContext)
+            : context.SystemContext is not null;
 
-        if (includeSystemPrompt)
+        if (includeSystemContext)
         {
-            var appended = AppendSystemPromptBlocks(systemBlocks, context.SystemPrompt!);
+            var appended = AppendSystemContextBlocks(systemBlocks, context.SystemContext!);
             if (appended >= 0)
                 stableSystemIndex = appended;
         }
@@ -204,11 +204,11 @@ internal static class AnthropicRequestBuilder
     /// requests, or -1 when no stable block was appended. The caller places the marker so the
     /// <see cref="MaxCacheBreakpoints"/> budget stays in one place.
     /// </returns>
-    private static int AppendSystemPromptBlocks(
+    private static int AppendSystemContextBlocks(
         List<Dictionary<string, object?>> blocks,
-        string systemPrompt)
+        string systemContext)
     {
-        var sanitized = systemPrompt.SanitizeSurrogates();
+        var sanitized = systemContext.SanitizeSurrogates();
         var markerIndex = sanitized.IndexOf(CacheBoundaryMarker, StringComparison.Ordinal);
 
         if (markerIndex < 0)

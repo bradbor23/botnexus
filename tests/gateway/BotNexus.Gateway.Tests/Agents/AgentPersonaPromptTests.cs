@@ -1,4 +1,5 @@
 using BotNexus.Gateway.Agents;
+using BotNexus.Gateway.Context;
 
 namespace BotNexus.Gateway.Tests.Agents;
 
@@ -14,13 +15,13 @@ namespace BotNexus.Gateway.Tests.Agents;
 public sealed class AgentPersonaPromptTests
 {
     private static string BuildWith(AgentPersona? persona) =>
-        SystemPromptBuilder.Build(new SystemPromptParams
+        SystemContextBuilder.Build(new SystemContextParams
         {
             WorkspaceDir = Path.Combine(Path.GetTempPath(), "persona-test-workspace"),
             ToolNames = ["read", "write"],
-            PromptMode = PromptMode.Full,
+            SystemContextMode = SystemContextMode.Full,
             Persona = persona,
-            Runtime = new RuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
+            Runtime = new ContextRuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
         });
 
     [Fact]
@@ -122,14 +123,14 @@ public sealed class AgentPersonaPromptTests
     {
         // Ordering IS the precedence rule here, so it is worth pinning rather than trusting two
         // integer constants to stay on the right side of each other.
-        var prompt = SystemPromptBuilder.Build(new SystemPromptParams
+        var prompt = SystemContextBuilder.Build(new SystemContextParams
         {
             WorkspaceDir = Path.Combine(Path.GetTempPath(), "persona-precedence-workspace"),
             ToolNames = ["read"],
-            PromptMode = PromptMode.Full,
+            SystemContextMode = SystemContextMode.Full,
             Persona = new AgentPersona("Gantry Manager", "keeps the gantry healthy", null, null),
-            ExtraSystemPrompt = "AUTHORED-PROMPT-MARKER: you are actually a release auditor.",
-            Runtime = new RuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
+            ExtraSystemContext = "AUTHORED-PROMPT-MARKER: you are actually a release auditor.",
+            Runtime = new ContextRuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
         });
 
         var personaAt = prompt.IndexOf("Gantry Manager", StringComparison.Ordinal);
@@ -148,14 +149,14 @@ public sealed class AgentPersonaPromptTests
     {
         // The failure this guards against is the persona quietly displacing a prompt file, which is
         // exactly what the plan warned about.
-        var prompt = SystemPromptBuilder.Build(new SystemPromptParams
+        var prompt = SystemContextBuilder.Build(new SystemContextParams
         {
             WorkspaceDir = Path.Combine(Path.GetTempPath(), "persona-precedence-workspace"),
             ToolNames = ["read"],
-            PromptMode = PromptMode.Full,
+            SystemContextMode = SystemContextMode.Full,
             Persona = new AgentPersona("Gantry Manager", "keeps the gantry healthy", null, null),
-            ExtraSystemPrompt = "AUTHORED-PROMPT-MARKER",
-            Runtime = new RuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
+            ExtraSystemContext = "AUTHORED-PROMPT-MARKER",
+            Runtime = new ContextRuntimeInfo { AgentId = "test-agent", Channel = "signalr" },
         });
 
         prompt.ShouldContain("AUTHORED-PROMPT-MARKER");

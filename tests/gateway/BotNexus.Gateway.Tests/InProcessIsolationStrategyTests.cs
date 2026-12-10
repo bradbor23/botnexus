@@ -295,7 +295,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Wildcard Agent",
             ModelId = "test-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent.",
+            SystemContext = "You are a test agent.",
             ToolIds = ["*"]
         };
         var emptyDescriptor = new AgentDescriptor
@@ -304,7 +304,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Empty ToolIds Agent",
             ModelId = "test-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent.",
+            SystemContext = "You are a test agent.",
             ToolIds = []
         };
 
@@ -329,7 +329,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Wildcard Agent 2",
             ModelId = "test-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent.",
+            SystemContext = "You are a test agent.",
             ToolIds = ["*"]
         };
 
@@ -414,7 +414,7 @@ public sealed class InProcessIsolationStrategyTests
 
 
     [Fact]
-    public async Task CreateAsync_WithCompactionSummaryInHistory_FoldsSummaryIntoSystemPrompt()
+    public async Task CreateAsync_WithCompactionSummaryInHistory_FoldsSummaryIntoSystemContext()
     {
         // Arrange: simulate a session that has been compacted -- history starts with a
         // compaction summary entry (Role=System, IsCompactionSummary=true) followed by
@@ -446,7 +446,7 @@ public sealed class InProcessIsolationStrategyTests
         var options = GetAgentOptions(handle);
 
         // Assert: summary folded into the system prompt (survives the converter)...
-        var foldedPrompt = options.InitialState!.SystemPrompt;
+        var foldedPrompt = options.InitialState!.SystemContext;
         foldedPrompt.ShouldNotBeNull();
         foldedPrompt!.ShouldContain("Option A");
         // ...and only the user + assistant turns are in the list -- no list SystemAgentMessage.
@@ -550,7 +550,7 @@ public sealed class InProcessIsolationStrategyTests
                 return;
             }
             var replacement = (await hook(CancellationToken.None)).ShouldNotBeNull();
-            replacement.SystemPrompt.ShouldNotBeNull().ShouldContain("Earlier work is summarized.");
+            replacement.SystemContext.ShouldNotBeNull().ShouldContain("Earlier work is summarized.");
             messages = replacement.Messages;
         }
         else
@@ -739,6 +739,174 @@ public sealed class InProcessIsolationStrategyTests
         coordinator.Verify(value => value.CompactAsync(It.IsAny<AgentId>(), It.IsAny<GatewaySession>(), It.IsAny<CancellationToken>(), false, CompactionHandlePolicy.KeepCurrent, It.IsAny<CompactionOptions?>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("historical-start")]
+    [InlineData("missing-start")]
+    [InlineData("different-run")]
+    [InlineData("duplicate-result")]
+    public async Task CreateAsync_SavedUnpairedResult_PreservesEvidenceAcrossRepeatedColdResumes(string shape)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "botnexus-5200", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var conversations = new InMemoryConversationStore();
+            var store = new SqliteSessionStore(
+                $"Data Source={Path.Combine(directory, "sessions.db")};Pooling=False",
+                NullLogger<SqliteSessionStore>.Instance, conversations);
+            var session = await store.GetOrCreateAsync(SessionId.From("retained-result"), AgentId.From("agent-a"));
+            session.ConversationId = ConversationId.From("existing-conversation");
+            await conversations.CreateAsync(new Conversation
+            {
+                ConversationId = session.ConversationId, AgentId = session.AgentId, ActiveSessionId = session.SessionId
+            });
+            var runId = BotNexus.Domain.Primitives.AgentRunId.From("original-run");
+            var history = new List<SessionEntry>
+            {
+                new() { Role = MessageRole.System, Content = "Earlier work is summarized.", IsCompactionSummary = true },
+                new() { Role = MessageRole.User, Content = "Write the report." }
+            };
+            if (shape != "missing-start")
+            {
+                history.Add(new SessionEntry
+                {
+                    Role = MessageRole.Tool, Kind = MessageKind.ToolStart, ToolName = "write",
+                    ToolCallId = "saved-write", ToolArgs = "{\"path\":\"report.txt\"}", Content = "",
+                    AgentRunId = runId, IsHistory = shape == "historical-start"
+                });
+            }
+            if (shape == "duplicate-result")
+            {
+                history.Add(new SessionEntry
+                {
+                    Role = MessageRole.Tool, Kind = MessageKind.ToolResult, ToolName = "write",
+                    ToolCallId = "saved-write", Content = "First recorded receipt.", AgentRunId = runId
+                });
+            }
+            history.Add(new SessionEntry
+            {
+                Role = MessageRole.Tool, Kind = MessageKind.ToolResult, ToolName = "write",
+                ToolCallId = "saved-write", ToolArgs = "{\"path\":\"report.txt\"}",
+                Content = "The report was written; do not write it again.", ToolIsError = true,
+                AgentRunId = shape == "different-run" ? BotNexus.Domain.Primitives.AgentRunId.From("other-run") : runId
+            });
+            history.Add(new SessionEntry { Role = MessageRole.User, Content = "Continue in this conversation." });
+            session.ReplaceHistory(history);
+            await store.SaveAsync(session);
+            var original = (await store.GetAsync(session.SessionId)).ShouldNotBeNull();
+            var originalEvidence = original.History.Select(entry =>
+                (entry.ToolCallId, entry.AgentRunId, entry.Kind, entry.ToolArgs, entry.Content, entry.IsHistory, entry.ToolIsError)).ToArray();
+            var strategy = CreateStrategyWithRegisteredModel();
+
+            for (var resume = 0; resume < 2; resume++)
+            {
+                var saved = (await store.GetAsync(session.SessionId)).ShouldNotBeNull();
+                await using var handle = await strategy.CreateAsync(CreateDescriptor(), new AgentExecutionContext
+                {
+                    SessionId = saved.SessionId, History = saved.GetHistorySnapshot()
+                });
+                var messages = GetMessages(handle);
+                var recovery = messages.OfType<AssistantAgentMessage>().Single(message =>
+                    message.Content.Contains("unpaired", StringComparison.OrdinalIgnoreCase));
+                recovery.Content.ShouldContain("Host recovery");
+                recovery.Content.ShouldContain("saved-write");
+                recovery.Content.ShouldContain("report.txt");
+                recovery.Content.ShouldContain("The report was written; do not write it again.");
+                recovery.Content.ShouldContain("error", Case.Insensitive);
+                recovery.Content.ShouldContain("side effects");
+                (recovery.ToolCalls ?? []).ShouldBeEmpty();
+                messages.OfType<ToolResultAgentMessage>().Select(message => message.Result.Content.Single().Value)
+                    .ShouldBe(shape == "duplicate-result" ? ["First recorded receipt."] : Array.Empty<string>());
+                messages.OfType<AgentCoreUserMessage>().Last().Content.ShouldBe("Continue in this conversation.");
+                saved.ConversationId.ShouldBe(ConversationId.From("existing-conversation"));
+                await store.SaveAsync(saved);
+            }
+
+            var after = (await store.GetAsync(session.SessionId)).ShouldNotBeNull();
+            after.History.Select(entry =>
+                (entry.ToolCallId, entry.AgentRunId, entry.Kind, entry.ToolArgs, entry.Content, entry.IsHistory, entry.ToolIsError))
+                .ShouldBe(originalEvidence);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ProactiveCompaction_UnpairedResult_StillRejectsInvalidLiveEvidence()
+    {
+        var session = new GatewaySession
+        {
+            SessionId = SessionId.From("strict-unpaired-result"),
+            AgentId = AgentId.From("agent-a"),
+            ConversationId = ConversationId.From("strict-conversation")
+        };
+        session.ReplaceHistory([
+            new SessionEntry { Role = MessageRole.System, Content = "Summary", IsCompactionSummary = true },
+            new SessionEntry
+            {
+                Role = MessageRole.Tool, Kind = MessageKind.ToolResult, ToolCallId = "orphan",
+                ToolName = "write", Content = "Recorded result"
+            }
+        ]);
+        var store = new Mock<ISessionStore>();
+        store.Setup(value => value.GetAsync(session.SessionId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        var compactor = new Mock<ISessionCompactor>();
+        compactor.Setup(value => value.ShouldCompact(session.Session, It.IsAny<CompactionOptions>())).Returns(true);
+        var coordinator = new Mock<ISessionCompactionCoordinator>();
+        coordinator.Setup(value => value.CompactAsync(session.AgentId, session, It.IsAny<CancellationToken>(),
+            false, CompactionHandlePolicy.KeepCurrent, It.IsAny<CompactionOptions?>()))
+            .ReturnsAsync(new SessionCompactionOutcome(true, true, HistoryReplaceOutcome.Applied, 10, 5, 20000, 2000, null));
+        using var provider = new ServiceCollection()
+            .AddSingleton(store.Object).AddSingleton(compactor.Object).AddSingleton(coordinator.Object)
+            .AddSingleton<IOptionsMonitor<CompactionOptions>>(new StaticOptionsMonitor<CompactionOptions>(new CompactionOptions()))
+            .BuildServiceProvider();
+        var strategy = CreateStrategyWithRegisteredModel(serviceProvider: provider);
+        await using var handle = await strategy.CreateAsync(CreateDescriptor(), new AgentExecutionContext { SessionId = session.SessionId });
+        var hook = GetAgentOptions(handle).ContextCompactionService.ShouldNotBeNull();
+
+        var failure = await Should.ThrowAsync<ProactiveCompactionException>(async () => await hook(CancellationToken.None));
+
+        failure.Message.ShouldContain("restore retained tool evidence");
+        GetMessages(handle).ShouldBeEmpty();
+        session.History.Last().Content.ShouldBe("Recorded result");
+    }
+
+    [Fact]
+    public async Task CreateAsync_CompactedAmbiguousStarts_StillRejectsRatherThanGuessingPairing()
+    {
+        var history = new[]
+        {
+            new SessionEntry { Role = MessageRole.System, Content = "Summary", IsCompactionSummary = true },
+            new SessionEntry
+            {
+                Role = MessageRole.Tool, Kind = MessageKind.ToolStart, ToolName = "write",
+                ToolCallId = "overlap", ToolArgs = "{\"path\":\"first.txt\"}", Content = ""
+            },
+            new SessionEntry
+            {
+                Role = MessageRole.Tool, Kind = MessageKind.ToolStart, ToolName = "write",
+                ToolCallId = "overlap", ToolArgs = "{\"path\":\"second.txt\"}", Content = ""
+            },
+            new SessionEntry
+            {
+                Role = MessageRole.Tool, Kind = MessageKind.ToolResult, ToolName = "write",
+                ToolCallId = "overlap", Content = "Cannot determine which write produced this."
+            }
+        };
+        var strategy = CreateStrategyWithRegisteredModel();
+
+        await Should.ThrowAsync<InvalidOperationException>(async () =>
+            await strategy.CreateAsync(CreateDescriptor(), new AgentExecutionContext
+            {
+                SessionId = SessionId.From("ambiguous-cold-resume"), History = history
+            }));
+
+        history.ShouldAllBe(entry => !entry.IsHistory);
+        history.Last().Content.ShouldBe("Cannot determine which write produced this.");
+    }
+
     [Fact]
     public Task CreateAsync_CeilingSessionReadFailure_BlocksFirstCheck()
         => VerifyCeilingSessionReadFailure("io", retry: false);
@@ -889,8 +1057,8 @@ public sealed class InProcessIsolationStrategyTests
         var compacted = await GetAgentOptions(handle).ContextCompactionService!(CancellationToken.None);
 
         compacted.ShouldNotBeNull();
-        compacted.SystemPrompt.ShouldNotBeNull();
-        compacted.SystemPrompt.ShouldContain("newest compacted summary");
+        compacted.SystemContext.ShouldNotBeNull();
+        compacted.SystemContext.ShouldContain("newest compacted summary");
         observedCeilings.ShouldBe(new int?[] { 100, 200 });
         compacted.Messages.OfType<AgentCoreUserMessage>()
             .Select(message => message.Content)
@@ -957,8 +1125,8 @@ public sealed class InProcessIsolationStrategyTests
         var compacted = await GetAgentOptions(handle).ContextCompactionService!(CancellationToken.None);
 
         compacted.ShouldNotBeNull();
-        compacted.SystemPrompt.ShouldNotBeNull();
-        compacted.SystemPrompt.ShouldContain("concurrently compacted summary");
+        compacted.SystemContext.ShouldNotBeNull();
+        compacted.SystemContext.ShouldContain("concurrently compacted summary");
         compacted.Messages.OfType<AgentCoreUserMessage>()
             .Select(message => message.Content)
             .ShouldBe(["concurrently retained tail"]);
@@ -1017,7 +1185,7 @@ public sealed class InProcessIsolationStrategyTests
     }
 
     [Fact]
-    public async Task CreateAsync_WithOnlyCompactionSummary_FoldsSummaryIntoSystemPromptAndEmptyList()
+    public async Task CreateAsync_WithOnlyCompactionSummary_FoldsSummaryIntoSystemContextAndEmptyList()
     {
         // Regression: a session with only a compaction summary (no preserved turns yet)
         // must still have the summary reach the model via the system prompt, with an
@@ -1041,7 +1209,7 @@ public sealed class InProcessIsolationStrategyTests
         var messages = GetMessages(handle);
         var options = GetAgentOptions(handle);
 
-        var foldedPrompt = options.InitialState!.SystemPrompt;
+        var foldedPrompt = options.InitialState!.SystemContext;
         foldedPrompt.ShouldNotBeNull();
         foldedPrompt!.ShouldContain("CI");
         messages.ShouldNotContain(m => m is SystemAgentMessage);
@@ -1077,7 +1245,7 @@ public sealed class InProcessIsolationStrategyTests
         messages.Count.ShouldBe(1);
         messages.ShouldNotContain(m => m is SystemAgentMessage);
         messages[0].ShouldBe(new AgentCoreUserMessage("hello"));
-        var folded = options.InitialState!.SystemPrompt ?? string.Empty;
+        var folded = options.InitialState!.SystemContext ?? string.Empty;
         folded.ShouldNotContain("helpful assistant");
     }
 
@@ -1115,7 +1283,8 @@ public sealed class InProcessIsolationStrategyTests
 
     private static InProcessIsolationStrategy CreateStrategyWithRegisteredModel(
         IReadOnlyList<IAgentToolContributor>? contributors = null,
-        IServiceProvider? serviceProvider = null)
+        IServiceProvider? serviceProvider = null,
+        IContextBuilder? contextBuilder = null)
     {
         var modelRegistry = new ModelRegistry();
         modelRegistry.Register("test-provider", new LlmModel(
@@ -1134,7 +1303,7 @@ public sealed class InProcessIsolationStrategyTests
         return new InProcessIsolationStrategy(
             llmClient,
             new GatewayAuthManager(new StaticOptionsMonitor<PlatformConfig>(new PlatformConfig()), NullLogger<GatewayAuthManager>.Instance, new FileSystem()),
-            new PassthroughContextBuilder(),
+            contextBuilder ?? new PassthroughContextBuilder(),
             new StaticAgentToolFactory(),
             new TestWorkspaceManager(),
             new DefaultToolRegistry(Array.Empty<IAgentTool>()),
@@ -1152,7 +1321,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Agent A",
             ModelId = modelId,
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent."
+            SystemContext = "You are a test agent."
         };
 
     private static IReadOnlyList<AgentMessage> GetMessages(IAgentHandle handle)
@@ -1190,12 +1359,63 @@ public sealed class InProcessIsolationStrategyTests
 
     private sealed class PassthroughContextBuilder : IContextBuilder
     {
-        public Task<string> BuildSystemPromptAsync(
+        public Task<string> BuildSystemContextAsync(
             AgentDescriptor descriptor,
             AgentExecutionContext? executionContext,
             EffectiveExecutionSettings? effectiveSettings = null,
             CancellationToken ct = default)
-            => Task.FromResult(descriptor.SystemPrompt ?? string.Empty);
+            => Task.FromResult(descriptor.SystemContext ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task CreateAsync_VersionedPromptSeesAllEffectiveToolsAndRefreshKeepsSummary()
+    {
+        var builder = new RecordingVersionedContextBuilder();
+        var strategy = CreateStrategyWithRegisteredModel(
+            contributors: [new TestToolContributor()], contextBuilder: builder);
+        await using var handle = await strategy.CreateAsync(CreateDescriptor(), new AgentExecutionContext
+        {
+            SessionId = SessionId.From("versioned-prompt-session"),
+            History =
+            [
+                new SessionEntry
+                {
+                    Role = MessageRole.System,
+                    Content = "RETAINED_SUMMARY",
+                    IsCompactionSummary = true
+                }
+            ]
+        });
+        builder.LastTools.ShouldContain("contributed_tool");
+        builder.LastTools.Order(StringComparer.Ordinal).ShouldBe(GetTools(handle).Select(tool => tool.Name).Order(StringComparer.Ordinal));
+        var provider = GetAgentOptions(handle).PromptContextProvider.ShouldNotBeNull();
+
+        var refreshed = await provider(ContextRefreshBoundary.ToolBatch, CancellationToken.None);
+
+        refreshed.SystemContext.ShouldNotBeNull().ShouldContain("prompt-2");
+        refreshed.SystemContext.ShouldContain("RETAINED_SUMMARY");
+        builder.LastWasInteraction.ShouldBeFalse();
+        refreshed.Tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ShouldBe(builder.LastTools.Order(StringComparer.Ordinal));
+    }
+
+    private sealed class RecordingVersionedContextBuilder : IVersionedContextBuilder, IContextPromptSession
+    {
+        private int _calls;
+        public IReadOnlyList<string> LastTools { get; private set; } = [];
+        public bool LastWasInteraction { get; private set; }
+        public IContextPromptSession CreatePromptSession(
+            AgentDescriptor descriptor, AgentExecutionContext? context, EffectiveExecutionSettings? settings) => this;
+        public Task<string> BuildAsync(
+            IReadOnlyList<string> effectiveToolNames, bool newInteraction, CancellationToken cancellationToken = default)
+        {
+            LastTools = effectiveToolNames;
+            LastWasInteraction = newInteraction;
+            return Task.FromResult($"prompt-{++_calls}");
+        }
+        public Task<string> BuildSystemContextAsync(
+            AgentDescriptor descriptor, AgentExecutionContext? context, EffectiveExecutionSettings? settings = null,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Production must use the versioned session.");
     }
 
     private sealed class StaticAgentToolFactory : IAgentToolFactory
@@ -1336,7 +1556,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Agent A",
             ModelId = "reasoning-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent.",
+            SystemContext = "You are a test agent.",
             Thinking = "high",
             ContextWindow = 1_000_000
         };
@@ -1362,7 +1582,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Agent A",
             ModelId = "reasoning-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "You are a test agent."
+            SystemContext = "You are a test agent."
         };
 
         var handle = await strategy.CreateAsync(
@@ -1387,7 +1607,7 @@ public sealed class InProcessIsolationStrategyTests
             DisplayName = "Cache Retention Agent",
             ModelId = "test-model",
             ApiProvider = "test-provider",
-            SystemPrompt = "Test.",
+            SystemContext = "Test.",
             CacheRetentionMode = "none"
         };
 

@@ -54,7 +54,7 @@ public class AnthropicBreakpointBudgetTests
     [Fact]
     public void NoSystemPrompt_StillGivesToolsABreakpoint()
     {
-        var context = MakeContext(messageCount: 2, toolCount: 2) with { SystemPrompt = null };
+        var context = MakeContext(messageCount: 2, toolCount: 2) with { SystemContext = null };
 
         var body = Build(context, isOAuthToken: false);
 
@@ -129,7 +129,7 @@ public class AnthropicBreakpointBudgetTests
         }
 
         return new Core.Models.Context(
-            SystemPrompt: "Stable instructions that never change.",
+            SystemContext: "Stable instructions that never change.",
             Messages: messages,
             Tools: tools);
     }

@@ -47,12 +47,12 @@ internal static class CopilotMessagesRequestBuilder
         }
 
         Dictionary<string, object?>? systemBlock = null;
-        if (context.SystemPrompt is { } systemPrompt)
+        if (context.SystemContext is { } systemContext)
         {
             systemBlock = new Dictionary<string, object?>
             {
                 ["type"] = "text",
-                ["text"] = systemPrompt.SanitizeSurrogates()
+                ["text"] = systemContext.SanitizeSurrogates()
             };
 
             if (remainingBreakpoints > 0)

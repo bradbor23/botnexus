@@ -91,7 +91,7 @@ public static class AgentDescriptorConfigMapping
     /// <item><see cref="AgentDescriptor.Order"/> - display-ordering hint; there is no
     /// <c>agents.&lt;id&gt;.order</c> config field and <see cref="PlatformConfigAgentSource"/>
     /// never reads one, so it cannot round-trip through config and is not persisted.</item>
-    /// <item><see cref="AgentDescriptor.SystemPrompt"/> - inline prompt text is supplied by
+    /// <item><see cref="AgentDescriptor.SystemContext"/> - inline prompt text is supplied by
     /// non-config sources; <see cref="PlatformConfigAgentSource"/> never populates it from config,
     /// so it is not round-trippable and is not persisted.</item>
     /// <item><see cref="AgentDescriptor.ConversationRetention"/> - there is no corresponding
@@ -106,7 +106,7 @@ public static class AgentDescriptorConfigMapping
     public static readonly IReadOnlySet<string> UnsupportedForPersistence = new HashSet<string>(StringComparer.Ordinal)
     {
         nameof(AgentDescriptor.Order),
-        nameof(AgentDescriptor.SystemPrompt),
+        nameof(AgentDescriptor.SystemContext),
         nameof(AgentDescriptor.ConversationRetention),
         nameof(AgentDescriptor.DefaultExtensionConfig),
     };
