@@ -17,6 +17,9 @@ export default defineConfig({
     /\/src\//,
     // Repo scripts referenced from dev docs but outside the docs source tree
     /\/scripts\//,
+    // Test files linked from dev docs as the proof for a claim; they live outside the docs
+    // source tree. Narrow on purpose: only links that climb out of docs/ into the repo's tests/.
+    /\.\.\/tests\//,
     // srcExclude'd content directories: referenced as related reading but not
     // part of the deployed docs build (kept in repo, see srcExclude below)
     /\/internals\//,
@@ -337,7 +340,7 @@ export default defineConfig({
               { text: "Message Flow", link: "/development/message-flow" },
               { text: "Inbound Delivery Modes", link: "/development/inbound-delivery-modes" },
               { text: "LLM Request Lifecycle", link: "/development/llm-request-lifecycle" },
-              { text: "Prompt Pipeline", link: "/development/prompt-pipeline" },
+              { text: "Context generation and refresh", link: "/development/context-pipeline" },
               { text: "Connection Registry and Secrets", link: "/development/connection-registry-and-secrets" },
               { text: "Session Stores", link: "/development/session-stores" },
               { text: "Workspace and Memory", link: "/development/workspace-and-memory" },

@@ -64,7 +64,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         Skip.If(!_apiAvailable, ApiDegradedReason);
 
         var context = new Context(
-            SystemPrompt: "You are a helpful assistant. Reply in one sentence.",
+            SystemContext: "You are a helpful assistant. Reply in one sentence.",
             Messages: [new UserMessage(new UserMessageContent("What is 2+2?"), Ts)]);
 
         // Act
@@ -98,7 +98,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
             """).RootElement);
 
         var context = new Context(
-            SystemPrompt: "You are a weather assistant. Use the get_weather tool to answer weather questions.",
+            SystemContext: "You are a weather assistant. Use the get_weather tool to answer weather questions.",
             Messages: [new UserMessage(new UserMessageContent("What's the weather in Seattle?"), Ts)],
             Tools: [weatherTool]);
 
@@ -122,7 +122,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         await Task.Delay(4000); // rate limit spacing
 
         var context = new Context(
-            SystemPrompt: "You are helpful. Reply in exactly 3 sentences.",
+            SystemContext: "You are helpful. Reply in exactly 3 sentences.",
             Messages: [new UserMessage(new UserMessageContent("Tell me about the moon."), Ts)]);
 
         // Act
@@ -153,7 +153,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
     }
 
     [RequiresGitHubTokenFact]
-    public async Task SystemPrompt_IsRespected()
+    public async Task SystemContext_IsRespected()
     {
         // Arrange: use a very specific system prompt constraint
         Skip.If(!_apiAvailable, ApiDegradedReason);
@@ -161,7 +161,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         await Task.Delay(4000); // rate limit spacing
 
         var context = new Context(
-            SystemPrompt: "You must always respond with exactly the word 'PINEAPPLE' and nothing else.",
+            SystemContext: "You must always respond with exactly the word 'PINEAPPLE' and nothing else.",
             Messages: [new UserMessage(new UserMessageContent("What is your favorite food?"), Ts)]);
 
         // Act
@@ -197,7 +197,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         };
 
         var context = new Context(
-            SystemPrompt: "You are a helpful assistant. Always answer accurately.",
+            SystemContext: "You are a helpful assistant. Always answer accurately.",
             Messages: messages);
 
         // Act
@@ -231,7 +231,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
 
         // Turn 1: model calls tool
         var context1 = new Context(
-            SystemPrompt: "You are a math assistant. Use the calculator tool for all math.",
+            SystemContext: "You are a math assistant. Use the calculator tool for all math.",
             Messages: [new UserMessage(new UserMessageContent("What is 7 * 8?"), Ts)],
             Tools: [calculatorTool]);
 
@@ -270,7 +270,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         };
 
         var context2 = new Context(
-            SystemPrompt: "You are a math assistant. Use the calculator tool for all math.",
+            SystemContext: "You are a math assistant. Use the calculator tool for all math.",
             Messages: messages2,
             Tools: [calculatorTool]);
 
@@ -295,7 +295,7 @@ public sealed class GitHubModelsIntegrationTests : IAsyncLifetime
         try
         {
             var context = new Context(
-                SystemPrompt: "Reply with OK.",
+                SystemContext: "Reply with OK.",
                 Messages: [new UserMessage(new UserMessageContent("ping"), Ts - 1)]);
 
             var result = await CollectStreamAsync(_provider.Stream(_model, context));

@@ -1,3 +1,4 @@
+using ProviderContext = BotNexus.Agent.Providers.Core.Models.Context;
 using BotNexus.Agent.Providers.Core;
 using BotNexus.Agent.Providers.Core.Models;
 using BotNexus.Agent.Providers.Core.Registry;
@@ -784,9 +785,9 @@ public sealed class ConversationAutoTitleServiceTests
         private readonly TimeSpan _delay;
         public DelayingApiProvider(string responseText, TimeSpan delay) { _responseText = responseText; _delay = delay; }
         public string Api => "fake-api";
-        public LlmStream Stream(LlmModel model, Context context, StreamOptions? options = null)
+        public LlmStream Stream(LlmModel model, ProviderContext context, StreamOptions? options = null)
             => throw new NotImplementedException();
-        public LlmStream StreamSimple(LlmModel model, Context context, SimpleStreamOptions? options = null)
+        public LlmStream StreamSimple(LlmModel model, ProviderContext context, SimpleStreamOptions? options = null)
         {
             var stream = new LlmStream();
             _ = Task.Run(async () =>
@@ -834,9 +835,9 @@ public sealed class ConversationAutoTitleServiceTests
         private readonly IReadOnlyList<ContentBlock> _content;
         public ContentApiProvider(IReadOnlyList<ContentBlock> content) => _content = content;
         public string Api => "fake-api";
-        public LlmStream Stream(LlmModel model, Context context, StreamOptions? options = null)
+        public LlmStream Stream(LlmModel model, ProviderContext context, StreamOptions? options = null)
             => throw new NotImplementedException("ContentApiProvider only supports StreamSimple/CompleteSimple");
-        public LlmStream StreamSimple(LlmModel model, Context context, SimpleStreamOptions? options = null)
+        public LlmStream StreamSimple(LlmModel model, ProviderContext context, SimpleStreamOptions? options = null)
         {
             var msg = new AssistantMessage(
                 Content: [.. _content],
@@ -888,12 +889,12 @@ public sealed class ConversationAutoTitleServiceTests
 
         public string Api => "fake-api";
 
-        public LlmStream Stream(LlmModel model, Context context, StreamOptions? options = null)
+        public LlmStream Stream(LlmModel model, ProviderContext context, StreamOptions? options = null)
         {
             throw new NotImplementedException("FakeApiProvider only supports StreamSimple/CompleteSimple");
         }
 
-        public LlmStream StreamSimple(LlmModel model, Context context, SimpleStreamOptions? options = null)
+        public LlmStream StreamSimple(LlmModel model, ProviderContext context, SimpleStreamOptions? options = null)
         {
             var msg = new AssistantMessage(
                 Content: [new TextContent(_responseText)],
@@ -952,12 +953,12 @@ public sealed class ConversationAutoTitleServiceTests
 
         public string Api => "capture-api";
 
-        public LlmStream Stream(LlmModel model, Context context, StreamOptions? options = null)
+        public LlmStream Stream(LlmModel model, ProviderContext context, StreamOptions? options = null)
         {
             throw new NotImplementedException("CapturingApiProvider only supports StreamSimple/CompleteSimple");
         }
 
-        public LlmStream StreamSimple(LlmModel model, Context context, SimpleStreamOptions? options = null)
+        public LlmStream StreamSimple(LlmModel model, ProviderContext context, SimpleStreamOptions? options = null)
         {
             _captureModel(model);
             _captureOptions?.Invoke(options);

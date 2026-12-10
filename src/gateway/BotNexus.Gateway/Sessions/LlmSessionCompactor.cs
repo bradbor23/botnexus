@@ -7,6 +7,7 @@ using BotNexus.Gateway.Abstractions.Sessions;
 using BotNexus.Domain.Primitives;
 using BotNexus.Agent.Providers.Core;
 using BotNexus.Agent.Providers.Core.Models;
+using ProviderContext = BotNexus.Agent.Providers.Core.Models.Context;
 using BotNexus.Gateway.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -1126,8 +1127,8 @@ public sealed class LlmSessionCompactor : ISessionCompactor
     {
         var candidates = BuildCandidateModels(options.SummarizationModel, options.SummarizationProvider);
 
-        var context = new Context(
-            SystemPrompt: null,
+        var context = new ProviderContext(
+            SystemContext: null,
             Messages:
             [
                 new UserMessage(new UserMessageContent(summaryPrompt), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
@@ -1204,7 +1205,7 @@ public sealed class LlmSessionCompactor : ISessionCompactor
     /// </summary>
     private async Task<(string Result, bool TransientFailure)> TryCallModelAsync(
         LlmModel model,
-        Context context,
+        ProviderContext context,
         CompactionOptions options,
         SessionId? sessionId,
         CancellationToken cancellationToken)

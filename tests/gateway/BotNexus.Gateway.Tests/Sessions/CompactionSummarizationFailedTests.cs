@@ -1,3 +1,4 @@
+using ProviderContext = BotNexus.Agent.Providers.Core.Models.Context;
 using BotNexus.Agent.Providers.Core;
 using BotNexus.Agent.Providers.Core.Models;
 using BotNexus.Agent.Providers.Core.Registry;
@@ -236,7 +237,7 @@ public sealed class CompactionSummarizationFailedTests
         provider.SetupGet(item => item.Api).Returns(TestModel.Api);
         provider.Setup(item => item.StreamSimple(
                 It.IsAny<LlmModel>(),
-                It.IsAny<Context>(),
+                It.IsAny<ProviderContext>(),
                 It.IsAny<SimpleStreamOptions?>()))
             .Throws(toThrow);
 
@@ -256,7 +257,7 @@ public sealed class CompactionSummarizationFailedTests
         provider.SetupGet(item => item.Api).Returns(TestModel.Api);
         provider.Setup(item => item.StreamSimple(
                 It.IsAny<LlmModel>(),
-                It.IsAny<Context>(),
+                It.IsAny<ProviderContext>(),
                 It.IsAny<SimpleStreamOptions?>()))
             .Returns(() => new LlmStream());
 

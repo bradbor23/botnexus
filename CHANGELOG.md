@@ -2822,11 +2822,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **portal:** Group conversations in sidebar with collapsible scheduled section (#987)
 - **portal:** Add descriptive tool call summaries with emoji and context in chat panel (#992)
 - **portal:** Add ARIA dialog attributes and Escape key handling to overlay panels (#994)
-- **prompts:** Add SectionId to IPromptSection and register tool-enforcement section (#1007)
+- **prompts:** Add SectionId to IContextSection and register tool-enforcement section (#1007)
 - **e2e:** Add TCP-level readiness probe to E2E test harness (#961)
 - **prompts:** Add shell-efficiency and skills-guidance prompt sections (#1009)
 - **prompts:** Add model-guidance prompt section with per-family detection (#1010)
-- **prompts:** Add IPromptOverrideResolver and FilePromptOverrideResolver for section overrides (#1012)
+- **prompts:** Add IContextOverrideResolver and FileContextOverrideResolver for section overrides (#1012)
 - **portal:** Render compaction boundaries as styled separators in conversation history (#1016)
 - **tools:** Add platform debug tool for read-only session and runtime inspection (#1018)
 - **portal:** Add PWA support with manifest, service worker, and offline caching (#1021)
@@ -2940,7 +2940,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **gateway:** Wire InterruptAndSteer hub method on GatewayHub (#895)
 - **sessions:** Expose sub-agent session history via GET /api/sessions/{id}/subagents/history (#898)
 - **gateway:** Expose CacheRetentionMode in AgentDescriptor and wire into InProcessIsolationStrategy (#900)
-- **sessions:** Capture LastRenderedSystemPrompt on GatewaySession at dispatch time (#901)
+- **sessions:** Capture LastRenderedSystemContext on GatewaySession at dispatch time (#901)
 - **portal:** Add Interrupt+Redirect button and InterruptAndSteer hub call (#902)
 - **tools:** Add DataStoreTool domain model and DataStoreToolContributor registration (#903)
 - **platform:** Introduce BotNexus.Yaml targeted frontmatter parser and migrate SkillParser (#904)
@@ -3063,7 +3063,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **gateway:** Typed CitizenId Sender on InboundMessage + channel-boundary resolution (#528)
 - **gateway:** Add Conversation.Initiator + ListForCitizenAsync (Phase 2b) (#530)
 - **gateway:** Convert compaction to mark-not-delete with SessionEntry.IsHistory (#531) (#533)
-- **gateway:** Canonical IConversationResetService + delete systemPromptInitialized flag (#536, #537) (#538)
+- **gateway:** Canonical IConversationResetService + delete systemContextInitialized flag (#536, #537) (#538)
 - **scenarios:** Add VirtualWorld harness + first-wave bug-probing citizen scenarios (#543)
 - **sessions:** Add ISessionStore.ListByConversationAsync + fix FileSessionStore orphan-on-restart bug (Phase 4.3 / F-7) (#546)
 - **subagents:** Require ConversationId + eager pin (Phase 4 / F-6) (#547)
@@ -3606,7 +3606,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **coding-agent:** Add ShellTool
 - **coding-agent:** Add GlobTool
 - **coding-agent:** Add CodingAgentConfig for configuration management
-- **coding-agent:** Add SystemPromptBuilder for coding-optimized prompts
+- **coding-agent:** Add SystemContextBuilder for coding-optimized prompts
 - **coding-agent:** Add GitUtils and PackageManagerDetector
 - **coding-agent:** Add SafetyHooks for pre-tool-call validation
 - **coding-agent:** Add AuditHooks for post-tool-call logging
@@ -3789,7 +3789,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **domain:** Add SoulSession types and TriggerType.Soul
 - **gateway:** Implement AgentConversationService for peer agent communication
 - **gateway:** Populate WorldDescriptor from config and runtime discovery
-- **prompts:** Create BotNexus.Prompts with IPromptSection pipeline
+- **prompts:** Create BotNexus.Prompts with IContextSection pipeline
 - **api:** Expand /api/world endpoint with full WorldDescriptor
 - **gateway:** Implement SoulTrigger with daily session lifecycle
 - **tools:** Add agent_converse tool
@@ -4036,7 +4036,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **gateway:** Add thread-safe session history access [P0]
 - **gateway:** Handle subscription exceptions in agent streaming [P0]
 - **webui:** Replace per-element listeners with event delegation [P0]
-- **gateway:** Block path traversal in SystemPromptFile resolution [P0]
+- **gateway:** Block path traversal in SystemContextFile resolution [P0]
 - **gateway:** Add recursion guard to cross-agent calls
 - **gateway:** Prevent duplicate supervisor create races
 - **gateway:** Cap websocket reconnection retries
@@ -4613,7 +4613,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **cli:** Slim Program.cs to command registration only
 - **gateway:** Move SessionHistoryResponse to Abstractions.Models
 - **gateway:** Inject IWebHostEnvironment in auth middleware instead of service locator
-- WorkspaceContextBuilder delegates to SystemPromptBuilder
+- WorkspaceContextBuilder delegates to SystemContextBuilder
 - **webui:** Single persistent WebSocket connection pattern
 - **gateway:** Support websocket session switching on single connection
 - **gateway:** Replace raw websocket API with SignalR hub
@@ -4636,7 +4636,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **gateway:** Enhance OpenTelemetry instrumentation
 - **prompts:** Extract shared prompt primitives to BotNexus.Prompts
 - **gateway:** Move gateway interfaces to Contracts
-- **gateway:** Decompose SystemPromptBuilder into section pipeline
+- **gateway:** Decompose SystemContextBuilder into section pipeline
 - **coding-agent:** Delegate to shared prompt primitives
 - **abstractions:** Add TypeForwardedTo for moved types
 - **gateway:** Update direct project references to use Contracts
@@ -4821,7 +4821,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add existence query dual-lookup tests
 - Add SessionStoreBase contract tests
 - **sessions:** Cover existence dual-lookup query behavior
-- Add snapshot tests for current SystemPromptBuilder output
+- Add snapshot tests for current SystemContextBuilder output
 - Add agent-to-agent conversation and cycle detection tests
 - Add soul session lifecycle tests
 - Add world descriptor tests
@@ -5112,4 +5112,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.1.3]: https://github.com/sytone/botnexus/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/sytone/botnexus/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/sytone/botnexus/compare/v0.1.0...v0.1.1
-
